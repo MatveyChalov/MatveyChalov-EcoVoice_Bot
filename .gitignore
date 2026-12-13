@@ -1,0 +1,45 @@
+# Секреты
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Временные файлы
+temp/
+*.log
+*.err
+
+# Модели
+*.gguf
+models/
+
+# Презентации и текст выступления
+openslide/
+*.pptx
+ecovoice-bot-vystuplenie.docx
+ecovoice-speech.build.cjs
+ecovoice-bot-vystuplenie.artifact.json
+
+# Отчёты проверки и служебные артефакты
+.office-verify/
+.renders/
+sites/ecovoice-docs/.office-verify/
+sites/ecovoice-docs/actions*.json
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+
+# Служебные файлы
+.multitool/
+~$*

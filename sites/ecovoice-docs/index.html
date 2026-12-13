@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoVoice Bot — сайт и бот</title>
+<meta name="description" content="EcoVoice Bot: локальная модель Qwen отвечает на сайте и в Telegram. Вопросы об экологии, разбор покупок по фото, голосовые ответы.">
+<style>
+  :root {
+    --paper: #fbfbf8;
+    --ink: #161814;
+    --muted: #5e635a;
+    --line: #dfe2d9;
+    --accent: #2f6247;
+    --accent-soft: #e9efe7;
+    --code-bg: #1c201a;
+    --code-ink: #e7ebe1;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    --serif: Georgia, "Times New Roman", serif;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    --measure: 760px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 96px;
+  }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  a:focus-visible, button:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .skip {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 16px;
+    z-index: 30;
+  }
+  .skip:focus { left: 16px; top: 16px; }
+
+  .server-warning {
+    background: #f7e9e6;
+    border-bottom: 1px solid #e6c9c2;
+    color: #5a2c24;
+  }
+
+  .server-warning[hidden] { display: none; }
+
+  .server-warning-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 32px;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .server-warning a {
+    color: #8a3f2f;
+    font-weight: 600;
+  }
+
+  @media (max-width: 780px) {
+    .server-warning-inner { padding: 10px 20px; }
+  }
+
+  header.top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .top-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 18px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 32px;
+  }
+
+  .brand {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .top-nav {
+    display: flex;
+    gap: 22px;
+    margin-left: auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .top-inner, .top-nav, .wrap, .hero, .hero > *, main { min-width: 0; }
+  pre { max-width: 100%; }
+  code.flow { display: block; }
+
+  .top-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+  }
+  .top-nav a:hover { color: var(--ink); }
+
+  .bot-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 14px;
+    text-decoration: none;
+    border-bottom: 1px solid currentColor;
+    padding-bottom: 2px;
+    white-space: nowrap;
+  }
+  .bot-link:hover { border-bottom-width: 2px; }
+
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 520px;
+    gap: 64px;
+    align-items: start;
+    padding: 64px 0 40px;
+  }
+
+  .breadcrumb {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+  .breadcrumb span { color: #9aa094; }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(44px, 5.6vw, 72px);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+    margin: 0 0 22px;
+  }
+
+  .lead {
+    font-size: 20px;
+    line-height: 1.6;
+    color: #2c302a;
+    max-width: 600px;
+    margin: 0 0 24px;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 30px;
+    padding: 0;
+    list-style: none;
+  }
+  .meta li { display: flex; gap: 8px; align-items: baseline; }
+  .meta li + li::before { content: "·"; color: #b3b8ac; }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 15px;
+    padding: 11px 18px;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+  }
+  .btn:hover { background: #244d38; border-color: #244d38; }
+
+  .text-link {
+    font-size: 15px;
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid currentColor;
+    padding-bottom: 2px;
+  }
+
+  .chat {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 2px;
+    display: flex;
+    flex-direction: column;
+    margin-top: 6px;
+  }
+
+  .chat-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    background: #fdfdfb;
+  }
+
+  .chat-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .chat-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .chat-attach {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #d7dbcf;
+    background: #fff;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 2px;
+    flex: 0 0 auto;
+  }
+  .chat-attach:hover { color: var(--ink); border-color: var(--accent); }
+
+  .photo-preview {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+    background: #fdfdfb;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .photo-preview[data-visible="true"] { display: flex; }
+  .photo-preview img {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border: 1px solid var(--line);
+  }
+  .photo-preview button {
+    margin-left: auto;
+    background: none;
+    border: 0;
+    color: #8a3f2f;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #b8bdb1;
+  }
+  .chat[data-state="online"] .dot { background: #3d8b5f; }
+  .chat[data-state="busy"] .dot { background: #c9a227; }
+  .chat[data-state="offline"] .dot { background: #b0604f; }
+
+  .chat-log {
+    height: 372px;
+    overflow-y: auto;
+    padding: 4px 16px;
+    scroll-behavior: smooth;
+  }
+
+  .msg {
+    padding: 12px 0;
+    border-bottom: 1px solid #eef0e9;
+  }
+  .msg:last-child { border-bottom: 0; }
+
+  .msg-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #9aa094;
+    margin-bottom: 4px;
+  }
+  .msg.user .msg-label { color: var(--accent); }
+
+  .msg-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .msg.error .msg-text { color: #8a3f2f; }
+  .msg.pending .msg-text { color: var(--muted); }
+
+  .chat-form {
+    border-top: 1px solid var(--line);
+    padding: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    background: #fdfdfb;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  #chat-input {
+    flex: 1;
+    min-height: 44px;
+    max-height: 120px;
+    resize: vertical;
+    border: 1px solid #d7dbcf;
+    background: #fff;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 10px 12px;
+    border-radius: 2px;
+  }
+
+  #chat-send {
+    background: var(--accent);
+    color: #fff;
+    border: 1px solid var(--accent);
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 0 16px;
+    height: 44px;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  #chat-send:hover { background: #244d38; }
+  #chat-send:disabled { background: #9aa094; border-color: #9aa094; cursor: default; }
+
+  .chat-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 16px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    background: #fdfdfb;
+  }
+
+  .chat-foot button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--muted);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .chat-foot button:hover { color: var(--ink); }
+
+  section {
+    padding-top: 52px;
+    margin-top: 52px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .section-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #9aa094;
+  }
+
+  h2 {
+    font-family: var(--serif);
+    font-size: 32px;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  h3 {
+    font-size: 18px;
+    line-height: 1.4;
+    margin: 28px 0 8px;
+  }
+
+  p { margin: 0 0 16px; max-width: 70ch; }
+
+  .features {
+    list-style: none;
+    margin: 24px 0 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .features li {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 18px;
+    padding: 17px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .features .fnum {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #9aa094;
+    padding-top: 4px;
+  }
+
+  .features strong { display: block; font-size: 17px; margin-bottom: 2px; }
+  .features p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  .note {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+    border-left: 2px solid var(--line);
+    padding-left: 14px;
+    margin: 22px 0 0;
+  }
+
+  pre {
+    position: relative;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.65;
+    padding: 20px 56px 20px 22px;
+    overflow-x: auto;
+    margin: 18px 0;
+    border-radius: 2px;
+  }
+
+  pre .c { color: #8a9482; }
+  pre .k { color: #a9c9a8; }
+  pre .s { color: #d9c78f; }
+
+  .copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: transparent;
+    color: #aeb6a8;
+    border: 1px solid #3a4136;
+    font-family: var(--sans);
+    font-size: 12px;
+    padding: 4px 8px;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .copy:hover { color: #fff; border-color: #6f7a69; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: #ecefe6;
+    padding: 1px 5px;
+    border-radius: 2px;
+  }
+
+  pre code { background: none; padding: 0; font-size: inherit; }
+
+  .flow {
+    font-size: 13px;
+    white-space: pre;
+    color: var(--code-ink);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 18px 0 8px;
+    font-size: 15px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 10px 12px 10px 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+    padding-top: 0;
+  }
+
+  td code { white-space: nowrap; }
+  td:first-child { width: 40%; }
+
+  .limits {
+    list-style: none;
+    margin: 20px 0 0;
+    padding: 0;
+  }
+  .limits li {
+    position: relative;
+    padding-left: 20px;
+    margin-bottom: 12px;
+    color: #33372f;
+  }
+  .limits li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 11px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .limits li.soft::before { background: #b9a24a; }
+
+  footer {
+    border-top: 1px solid var(--line);
+    margin-top: 72px;
+  }
+
+  .foot-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 32px 40px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .foot-inner a { color: var(--accent); }
+
+  @media (max-width: 1120px) {
+    .hero { grid-template-columns: minmax(0, 1fr) 440px; gap: 40px; }
+  }
+
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; gap: 36px; padding-top: 44px; }
+    .chat { max-width: 640px; }
+    .chat-log { height: 320px; }
+  }
+
+  @media (max-width: 900px) {
+    .top-inner { flex-wrap: wrap; gap: 10px 20px; }
+    .top-nav {
+      order: 3;
+      width: 100%;
+      margin-left: 0;
+      gap: 16px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .top-nav::-webkit-scrollbar { display: none; }
+    .bot-link { margin-left: auto; }
+  }
+
+  @media (max-width: 780px) {
+    .top-inner { padding: 14px 20px; }
+    .wrap { padding: 0 20px; }
+    h1 { font-size: 42px; }
+    .lead { font-size: 18px; }
+    section { padding-top: 36px; margin-top: 36px; }
+    h2 { font-size: 27px; }
+    .features li { grid-template-columns: 34px 1fr; gap: 12px; }
+    td:first-child { width: 46%; }
+    .foot-inner { padding: 24px 20px 36px; flex-direction: column; }
+    .chat-log { height: 300px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .chat-log { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#top">EcoVoice Bot</a>
+    <nav class="top-nav" aria-label="Разделы страницы">
+      <a href="#overview">Обзор</a>
+      <a href="#features">Возможности</a>
+      <a href="#how">Устройство</a>
+      <a href="#commands">Команды</a>
+      <a href="#quickstart">Запуск</a>
+      <a href="#config">Настройка</a>
+    </nav>
+    <a class="bot-link" href="https://t.me/ProgrammistAssistant_bot">Telegram-бот <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<div class="server-warning" id="server-warning" hidden role="alert">
+  <div class="server-warning-inner" id="server-warning-text">
+    Демо работает через локальный сервер. Откройте
+    <a href="http://127.0.0.1:8090">http://127.0.0.1:8090</a> — или запустите
+    <code>run_local.bat</code>.
+  </div>
+</div>
+
+<div class="wrap" id="top">
+  <div class="hero">
+    <div>
+      <div class="breadcrumb">проект <span>/</span> ecovoice bot <span>/</span> сайт и бот</div>
+
+      <h1>EcoVoice Bot</h1>
+
+      <p class="lead">
+        Эко-помощник с двумя входами: спросите прямо на этой странице или продолжите в Telegram.
+        Отвечает одна и та же локальная модель Qwen — без внешних ИИ-сервисов.
+      </p>
+
+      <ul class="meta">
+        <li>Qwen 2.5 7B</li>
+        <li>Python 3.10+</li>
+        <li>aiogram 3</li>
+        <li>учебный проект</li>
+      </ul>
+
+      <div class="actions">
+        <a class="btn" href="https://t.me/ProgrammistAssistant_bot">Открыть в Telegram</a>
+        <a class="text-link" href="#quickstart">Как запустить</a>
+      </div>
+
+      <p class="note">
+        Веб-демо работает, пока на компьютере запущен <code>llama-server</code> на порту 8080.
+        Telegram-боту сайт не нужен — это независимый вход.
+      </p>
+    </div>
+
+    <div class="chat" id="chat" data-state="idle" aria-label="Веб-демо">
+      <div class="chat-head">
+        <span class="chat-title">Веб-демо</span>
+        <span class="chat-status" id="chat-status"><span class="dot" aria-hidden="true"></span> проверяю модели</span>
+      </div>
+
+      <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-relevant="additions">
+        <div class="msg bot">
+          <span class="msg-label">бот</span>
+          <p class="msg-text">Привет. Спросите что-нибудь про экологию, энергию или покупки. Например: «Бумажный пакет или пластиковый — что лучше?»</p>
+        </div>
+      </div>
+
+      <form class="chat-form" id="chat-form">
+        <label class="sr-only" for="chat-input">Сообщение</label>
+        <textarea id="chat-input" rows="1" placeholder="Ваш вопрос" autocomplete="off"></textarea>
+        <button id="photo-pick" class="chat-attach" type="button" aria-label="Прикрепить фото" title="Прикрепить фото">Фото</button>
+        <input id="photo-input" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Файл изображения">
+        <button id="chat-send" type="submit">Отправить</button>
+      </form>
+
+      <div class="photo-preview" id="photo-preview" data-visible="false">
+        <img id="photo-preview-img" alt="Предпросмотр фото" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+        <span id="photo-preview-name"></span>
+        <button type="button" id="photo-remove">Убрать</button>
+      </div>
+
+      <div class="chat-foot">
+        <span>Enter — отправить, Shift+Enter — новая строка</span>
+        <button type="button" id="chat-clear">Очистить</button>
+      </div>
+    </div>
+  </div>
+
+  <main id="main">
+    <section id="overview">
+      <div class="section-head">
+        <span class="section-num">01</span>
+        <h2>Обзор</h2>
+      </div>
+      <p>
+        Бот отвечает на вопросы об экологии и смежных темах, помнит последние реплики и дублирует
+        ответ голосовым сообщением. Если прислать фото товара, упаковки или чека, он оценит
+        экологичность покупки и предложит альтернативы.
+      </p>
+      <p>
+        Сайт и Telegram-бот — два интерфейса к одной модели. Сайт статический: ему не нужен сервер
+        приложения, только доступ к локальному API модели. Бот работает отдельным процессом и
+        использует тот же <code>llama-server</code>.
+      </p>
+    </section>
+
+    <section id="features">
+      <div class="section-head">
+        <span class="section-num">02</span>
+        <h2>Что умеет</h2>
+      </div>
+      <ul class="features">
+        <li>
+          <span class="fnum">01</span>
+          <div>
+            <strong>Отвечает на вопросы</strong>
+            <p>Экология, быт, работа. По экологическим темам — конкретные советы, а не общие слова.</p>
+          </div>
+        </li>
+        <li>
+          <span class="fnum">02</span>
+          <div>
+            <strong>Разбирает фотографии</strong>
+            <p>Товар, упаковка или чек: материал, перерабатываемость, оценка от 0 до 10 и альтернативы.</p>
+          </div>
+        </li>
+        <li>
+          <span class="fnum">03</span>
+          <div>
+            <strong>Помнит контекст</strong>
+            <p>Учитывает последние восемь сообщений, поэтому уточняющие вопросы не приходится повторять.</p>
+          </div>
+        </li>
+        <li>
+          <span class="fnum">04</span>
+          <div>
+            <strong>Говорит голосом</strong>
+            <p>В Telegram каждый ответ озвучивается на русском. Длинный текст сокращается до 1400 знаков.</p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section id="how">
+      <div class="section-head">
+        <span class="section-num">03</span>
+        <h2>Как устроено</h2>
+      </div>
+      <p>
+        Один мозг, два входа. Сайт обращается к модели напрямую из браузера, бот — через
+        <code>ai_service</code>. История у них раздельная: страница хранит переписку в памяти
+        вкладки, бот — в памяти процесса.
+      </p>
+      <pre aria-label="Схема компонентов"><code class="flow">Сайт (index.html) ─────┐
+                      ├──► llama-server :8080 ──► Qwen 2.5 7B
+Telegram → bot.py ─────┘
+                │
+                └──► voice_service → edge-tts → OGG/Opus</code></pre>
+      <p>
+        <code>bot.py</code> принимает сообщения и команды, <code>ai_service.py</code> собирает запрос
+        к модели, <code>voice_service.py</code> отвечает за речь и конвертацию в Opus через ffmpeg.
+        Временные файлы удаляются сразу после отправки.
+      </p>
+    </section>
+
+    <section id="commands">
+      <div class="section-head">
+        <span class="section-num">04</span>
+        <h2>Команды Telegram</h2>
+      </div>
+      <p>Команды работают в личных сообщениях и в группах, где у бота есть доступ к переписке.</p>
+      <table>
+        <thead>
+          <tr><th scope="col">Команда</th><th scope="col">Что делает</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>/start</code></td><td>Приветствие и краткое описание возможностей</td></tr>
+          <tr><td><code>/help</code>, <code>/menu</code></td><td>Полное меню команд</td></tr>
+          <tr><td><code>/new</code>, <code>/reset</code></td><td>Очистить память и начать диалог заново</td></tr>
+          <tr><td><code>/tip</code></td><td>Случайный экосовет без запроса к модели</td></tr>
+          <tr><td>Текст</td><td>Ответ модели с учётом последних сообщений</td></tr>
+          <tr><td>Фото</td><td>Оценка товара или чека при подключённой vision-модели</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="quickstart">
+      <div class="section-head">
+        <span class="section-num">05</span>
+        <h2>Запуск</h2>
+      </div>
+      <p>
+        Нужны Python 3.10+, ffmpeg в <code>PATH</code> и около 16 ГБ оперативной памяти. Модель
+        <code>qwen2.5-7b-instruct-q4_k_m.gguf</code> положите в корень проекта.
+      </p>
+      <h3>Бот и модель</h3>
+      <pre><button class="copy" type="button" data-copy>Копировать</button><code><span class="c"># Windows</span>
+cd eco_voice_bot
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+run_local.bat</code></pre>
+      <h3>Сайт</h3>
+      <p>
+        Откройте <code>sites/ecovoice-docs/index.html</code> в браузере. Пока <code>run_local.bat</code>
+        держит <code>llama-server</code> запущенным, веб-демо отвечает. Если сервер не запущен,
+        страница остаётся документацией и предлагает перейти в Telegram.
+      </p>
+      <p class="note">
+        Браузер обращается к <code>http://127.0.0.1:8080/v1</code>. Если порт занят или модель
+        называется иначе, поправьте адрес в блоке скрипта в конце HTML-файла.
+      </p>
+    </section>
+
+    <section id="config">
+      <div class="section-head">
+        <span class="section-num">06</span>
+        <h2>Настройка</h2>
+      </div>
+      <p>Параметры бота лежат в <code>.env</code> рядом с кодом. Для локального сервера ключ не нужен.</p>
+      <table>
+        <thead>
+          <tr><th scope="col">Переменная</th><th scope="col">Назначение</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>BOT_TOKEN</code></td><td>Токен бота от @BotFather</td></tr>
+          <tr><td><code>AI_BASE_URL</code></td><td>Адрес API модели, по умолчанию <code>http://127.0.0.1:8080/v1</code></td></tr>
+          <tr><td><code>AI_MODEL</code></td><td>Имя текстовой модели</td></tr>
+          <tr><td><code>AI_VISION_MODEL</code></td><td>Модель для изображений</td></tr>
+          <tr><td><code>AI_VISION_ENABLED</code></td><td><code>true</code> или <code>false</code> — включать анализ фото</td></tr>
+        </tbody>
+      </table>
+      <p class="note">
+        <code>.env</code> содержит токен. Не добавляйте его в репозиторий: держите файл в
+        <code>.gitignore</code> и передавайте отдельно.
+      </p>
+    </section>
+
+    <section id="limits">
+      <div class="section-head">
+        <span class="section-num">07</span>
+        <h2>Ограничения</h2>
+      </div>
+      <ul class="limits">
+        <li class="soft"><b>Скорость.</b> Модель считает на CPU: ответ занимает несколько секунд, под нагрузкой — дольше.</li>
+        <li class="soft"><b>Фото.</b> В текущей сборке анализ изображений отключён. Он включается после подключения vision-модели.</li>
+        <li class="soft"><b>Память.</b> История не сохраняется между перезапусками и не общая для сайта и бота.</li>
+        <li><b>Зависимости.</b> Без ffmpeg бот отвечает только текстом; без запущенного llama-server не отвечает ни сайт, ни бот.</li>
+      </ul>
+      <p style="margin-top:24px">
+        Проверить связку с моделью можно командой <code>python diagnose_ai.py</code>: она покажет
+        адрес сервера, список моделей и тестовый ответ.
+      </p>
+    </section>
+
+    <p style="margin-top:40px">
+      <a class="text-link" href="https://t.me/ProgrammistAssistant_bot">Перейти в @ProgrammistAssistant_bot</a>
+    </p>
+  </main>
+</div>
+
+<footer>
+  <div class="foot-inner">
+    <span>EcoVoice Bot · сайт и бот · учебный проект, 2026</span>
+    <span>Telegram: <a href="https://t.me/ProgrammistAssistant_bot">@ProgrammistAssistant_bot</a></span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var CHAT_URL = '/api/chat';
+    var PHOTO_URL = '/api/photo';
+    var HEALTH_URL = '/api/health';
+
+    var chat = document.getElementById('chat');
+    var log = document.getElementById('chat-log');
+    var form = document.getElementById('chat-form');
+    var input = document.getElementById('chat-input');
+    var sendButton = document.getElementById('chat-send');
+    var photoButton = document.getElementById('photo-pick');
+    var photoInput = document.getElementById('photo-input');
+    var preview = document.getElementById('photo-preview');
+    var previewImg = document.getElementById('photo-preview-img');
+    var previewName = document.getElementById('photo-preview-name');
+    var removeButton = document.getElementById('photo-remove');
+    var clearButton = document.getElementById('chat-clear');
+    var status = document.getElementById('chat-status');
+    var warning = document.getElementById('server-warning');
+    var warningText = document.getElementById('server-warning-text');
+    var demoOrigin = (location.protocol === 'http:' || location.protocol === 'https:') && location.port === '8090';
+    var demoDisabled = !demoOrigin;
+
+    function showWarning(html) {
+      warningText.innerHTML = html;
+      warning.hidden = false;
+    }
+
+  var history = [];
+  var pendingPhoto = null;
+  var busy = false;
+
+    function setState(state, label) {
+      chat.setAttribute('data-state', state);
+      status.innerHTML = '<span class="dot" aria-hidden="true"></span> ' + label;
+    }
+
+    function addMessage(role, text, extraClass) {
+      var item = document.createElement('div');
+      item.className = 'msg ' + role + (extraClass ? ' ' + extraClass : '');
+
+      var label = document.createElement('span');
+      label.className = 'msg-label';
+      label.textContent = role === 'user' ? 'вы' : role === 'error' ? 'ошибка' : 'бот';
+
+      var body = document.createElement('p');
+      body.className = 'msg-text';
+      body.textContent = text;
+
+      item.appendChild(label);
+      item.appendChild(body);
+      log.appendChild(item);
+      log.scrollTop = log.scrollHeight;
+      return item;
+    }
+
+    function addPending() {
+      return addMessage('bot', 'Модель думает…', 'pending');
+    }
+
+    function errorText(error, seconds) {
+      if (error && error.name === 'AbortError') {
+        return 'Модель не ответила за ' + seconds + ' секунд. Попробуйте ещё раз.';
+      }
+      if (error && error.message && /модел|порт|запустите|llama|сервер/i.test(error.message)) {
+        return error.message;
+      }
+      return 'Не удалось связаться с сервером. Запустите run_local.bat и откройте http://127.0.0.1:8090.';
+    }
+
+    var CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
+
+    function request(path, body, timeoutMs) {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+      return fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (!response.ok || !data.answer) {
+              throw new Error(data.error || ('HTTP ' + response.status));
+            }
+            clearTimeout(timer);
+            return String(data.answer).trim();
+          });
+        })
+        .catch(function (error) {
+          clearTimeout(timer);
+          throw error;
+        });
+    }
+
+    function askModel(text) {
+      return request(CHAT_URL, { message: text, history: history }, 90000);
+    }
+
+    function send(text) {
+      if (busy || demoDisabled) return;
+      var photo = pendingPhoto;
+      if (!text && !photo) return;
+      busy = true;
+      sendButton.disabled = true;
+      setState('busy', photo ? 'разбираю фото' : 'модель думает');
+
+      addMessage('user', photo ? (text ? text : '📷 фото') : text);
+      if (!photo) {
+        history.push({ role: 'user', content: text });
+        if (history.length > 8) history = history.slice(-8);
+      }
+
+      var pending = addPending();
+      var task;
+
+      if (photo) {
+        var formData = new FormData();
+        formData.append('image', photo, photo.name || 'photo.jpg');
+        clearPhoto();
+        task = requestRaw(PHOTO_URL, formData, 240000);
+      } else {
+        task = askModel(text).then(function (answer) {
+          if (!CJK_RE.test(answer)) return answer;
+          history.push({ role: 'assistant', content: answer });
+          return request(
+            CHAT_URL,
+            { message: 'Ответь ещё раз строго по-русски, без иероглифов и слов на других языках. Кратко.', history: history },
+            90000
+          ).then(function (second) {
+            history.pop();
+            return CJK_RE.test(second)
+              ? 'Не получилось ответить по-русски. Переформулируйте вопрос, пожалуйста.'
+              : second;
+          });
+        });
+      }
+
+      task
+        .then(function (answer) {
+          pending.remove();
+          addMessage('bot', answer);
+          history.push({ role: 'assistant', content: answer });
+          if (history.length > 8) history = history.slice(-8);
+          setState('online', 'модель на связи');
+        })
+        .catch(function (error) {
+          pending.remove();
+          addMessage('error', errorText(error, photo ? 240 : 90), 'error');
+          setState('offline', 'модель не отвечает');
+        })
+        .then(function () {
+          busy = false;
+          sendButton.disabled = false;
+          input.focus();
+        });
+    }
+
+    function requestRaw(path, formData, timeoutMs) {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+      return fetch(path, { method: 'POST', body: formData, signal: controller.signal })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (!response.ok || !data.answer) throw new Error(data.error || ('HTTP ' + response.status));
+            clearTimeout(timer);
+            return String(data.answer).trim();
+          });
+        })
+        .catch(function (error) {
+          clearTimeout(timer);
+          throw error;
+        });
+    }
+
+    function clearPhoto() {
+      if (pendingPhoto && previewImg.src) URL.revokeObjectURL(previewImg.src);
+      pendingPhoto = null;
+      previewImg.removeAttribute('src');
+      previewName.textContent = '';
+      preview.setAttribute('data-visible', 'false');
+      photoInput.value = '';
+    }
+
+    function setPhoto(file) {
+      clearPhoto();
+      pendingPhoto = file;
+      previewImg.src = URL.createObjectURL(file);
+      previewName.textContent = file.name + ' · ' + Math.round(file.size / 1024) + ' КБ';
+      preview.setAttribute('data-visible', 'true');
+    }
+
+    photoButton.addEventListener('click', function () { if (!demoDisabled) photoInput.click(); });
+
+    photoInput.addEventListener('change', function () {
+      if (demoDisabled) return;
+      var file = photoInput.files && photoInput.files[0];
+      if (!file) return;
+      if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) === -1) {
+        addMessage('error', 'Поддерживаются JPEG, PNG и WebP.', 'error');
+        photoInput.value = '';
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        addMessage('error', 'Файл больше 8 МБ. Сожмите изображение и попробуйте снова.', 'error');
+        photoInput.value = '';
+        return;
+      }
+      setPhoto(file);
+    });
+
+    removeButton.addEventListener('click', function () { clearPhoto(); });
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (demoDisabled) return;
+      var text = input.value.trim();
+      if (!text && !pendingPhoto) return;
+      input.value = '';
+      send(text);
+    });
+
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
+      }
+    });
+
+    clearButton.addEventListener('click', function () {
+      history = [];
+      clearPhoto();
+      log.innerHTML = '';
+      addMessage('bot', 'Начнём заново. Что вас интересует?');
+      input.focus();
+    });
+
+    if (demoDisabled) {
+      sendButton.disabled = true;
+      photoButton.disabled = true;
+      input.disabled = true;
+      setState('offline', 'демо на другом адресе');
+      showWarning(
+        'Вы открыли страницу не через сервер. Демо работает на ' +
+        '<a href="http://127.0.0.1:8090">http://127.0.0.1:8090</a> — запустите <code>run_local.bat</code>.'
+      );
+    } else {
+      fetch(HEALTH_URL)
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (data.text && data.vision) {
+            setState('online', 'модели на связи');
+          } else if (data.text) {
+            setState('online', 'текст на связи · фото нет');
+          } else {
+            setState('offline', 'модели не запущены');
+            showWarning('Модели не запущены. Выполните <code>run_local.bat</code> и обновите страницу.');
+          }
+        })
+        .catch(function () {
+          setState('offline', 'сервер не отвечает');
+          showWarning('Сервер не отвечает. Запустите <code>run_local.bat</code> и обновите страницу.');
+        });
+    }
+
+    document.querySelectorAll('.copy').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var pre = button.closest('pre');
+        var code = pre ? pre.querySelector('code') : null;
+        if (!code) return;
+        var text = code.innerText;
+        var done = function () {
+          var previous = button.textContent;
+          button.textContent = 'Скопировано';
+          setTimeout(function () { button.textContent = previous; }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () {});
+        }
+      });
+    });
+  })();</script>
+</body>
+</html>
